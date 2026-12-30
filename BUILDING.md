@@ -8,7 +8,7 @@ This repository has no game code in it. A build has three stages:
 
 Stage 1 needs nothing from the game to build. Stages 2 and 3 need your EBOOT.
 
-> **Status:** NHL 14 Native was made from the NHL 15 port (itself made from NHL Legacy's).
+> **Status:** (the steps up to v1.0.x; see "Extra steps since v1.1.0" below) NHL 14 Native was made from the NHL 15 port (itself made from NHL Legacy's).
 > NHL 14's code has its own addresses, so NHL 15's hook tables do not apply. NHL 14's hooks
 > are re-applied by their own scripts (`tools/nhl14_hooks.py`, `tools/nhl14_more_leagues_hooks.py`,
 > `tools/nhl14_league_hooks.py`, `tools/nhl_t32_bagm.py`), and every edit in the release build's
@@ -88,9 +88,13 @@ python -I tools\nhl_spu_lift.py
 python -I tools\nhl14_hooks.py
 python -I tools\nhl14_more_leagues_hooks.py
 python -I tools\nhl14_league_hooks.py
+python -I tools\nhl_pack_hooks.py
+python -I tools\nhl_376_hooks.py
 python -I tools\nhl14_hooks.py --check
 python -I tools\nhl14_more_leagues_hooks.py --check
 python -I tools\nhl14_league_hooks.py --check
+python -I tools\nhl_pack_hooks.py --check
+python -I tools\nhl_376_hooks.py --check
 ```
 
 The steps do this:
@@ -132,6 +136,27 @@ The steps do this:
   `nhl14_league_hooks_gen.py`; run that again rather than editing it (it needs NHL 15's lift).
 - `--check` must report every hook as present.
 
+### Extra steps since v1.1.0 (speed)
+
+These run after the steps above, in this order. Each edits the lifted code in place, except the last,
+which writes `nhl/port/recompiled_opt` (the build uses it while the CMake option `NHL_PPU_OPT` is on).
+
+> **Not checked from a clean lift yet.** The release tree got these steps one at a time during
+> development, and some of the `nhl_e4xx.py` scripts also edit runtime files that are already changed
+> in this repository, so they may stop with "not found" there. If you only want a build that is known to
+> work from scratch, use the tag before v1.1.0.
+
+1. SPU: `nhl_spu_opt.py`, `nhl_spu_bss.py`, then `nhl_crowd_hooks.py <repo>`.
+2. PPU: `nhl_blend_guard.py`, `nhl_nocrowd_fix.py`, then the lifted-code parts of `nhl_e407.py`,
+   `nhl_e411.py` and `nhl_e413.py`.
+3. `nhl_ppu_vmx.py` (after everything that matches the lifter's own text), then `nhl_e415.py`.
+4. `nhl_ppu_opt.py`, always last. Run it again after any change to the lifted code, or the change is
+   not in the exe.
+
+What each does is in `docs/notes/LOCAL_PATCHES.md`, #390 to #416. `nhl_e409.py`, `nhl_e409b.py`,
+`nhl_e410.py`, `nhl_e412.py` and `nhl_e414.py` only edited files that are in this repository already;
+they are kept as a record.
+
 ## 3. Compile
 
 ```bat
@@ -139,7 +164,7 @@ tools\devenv.cmd cmake -S nhl\port -B nhl\build -G Ninja ^
   -DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl -DCMAKE_BUILD_TYPE=Release ^
   "-DPS3RECOMP_DIR=%CD%\ps3recomp\ps3recomp-master" ^
   "-DRECOMP_DIR=%CD%\nhl\port\recompiled" "-DSPU_DIR=%CD%\nhl\port\spu" ^
-  "-DNHL_PGO_USE=%CD%\nhl\pgo\nhl14_1209.profdata"
+  "-DNHL_PGO_USE=%CD%\nhl\pgo\n14416.profdata"
 tools\devenv.cmd cmake --build nhl\build -j 4
 ```
 
@@ -159,7 +184,7 @@ Optional settings:
 - `NHL_PGO_USE`: drop it for a plain build (slower).
 - `NHL_PGO_GEN=ON`: builds an instrumented exe, if you want to record your own profile.
   It writes its counters to `LLVM_PROFILE_FILE` every 30 s; merge them with
-  `llvm-profdata merge`. The shipped profile (`nhl14_1209.profdata`) was recorded on the
+  `llvm-profdata merge`. The shipped profile (`n14416.profdata`) was recorded on the
   release lift in two runs: default settings on an AVX-512 CPU, and the Low-end PC preset with
   the AVX2 SPU code (`NHL_SPU_ISA=avx2`). A different lift gets less out of it.
   To record through the launcher's PLAY, set `NHL_GAME_EXE=<instrumented exe name>`: the
@@ -195,6 +220,9 @@ For development:
 |---|---|
 | `tools/nhl14_hooks.py` | Re-applies NHL 14's hooks to lifted code (`--check` reports only) |
 | `tools/nhl14_league_hooks.py`, `nhl14_more_leagues_hooks.py` | NHL 14's league / team-pack hooks |
+| `tools/nhl_pack_hooks.py` | Team packs: ice lines, ice ads and playoffs of a pack league |
+| `tools/nhl_376_hooks.py` | Two-Line Pass and scorebug mods |
+| `tools/team_pack_editor.html` | The Team Pack Editor. A release needs it at `tools\team_pack_editor.html`; the launcher opens it from there |
 | `tools/nhl_t32_bagm.py` | Be a GM with 32 teams: NHL 14's six AHL divisions and the draft's playoff results |
 | `tools/nhl14_t32_patch.py` (+ `nhl14_map.py`, `nhl14_t32_align.py`) | Places Puck Peak's 32-team patch at NHL 14's addresses |
 | `tools/nhl14_league_hooks_gen.py` | Writes `nhl14_league_hooks.py` from NHL 15's league hooks |
